@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tool vs MCP</title>
+<style>
+  :root {
+    --bg: #0b1020;
+    --bg2: #121933;
+    --panel: #151d3a;
+    --line: #2a3563;
+    --text: #e8ecff;
+    --muted: #8f9bc7;
+    --user: #c7cdea;
+    --client: #5aa9ff;
+    --groq: #ff9a4d;
+    --mcp: #3ddc97;
+    --accent: #b388ff;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.5 var(--sans);
+    overflow: hidden;
+  }
+  [hidden] { display: none !important; }
+
+  /* ---------- animated backdrop ---------- */
+  .backdrop { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .blob { position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%; filter: blur(90px); opacity: .22; animation: drift 22s ease-in-out infinite alternate; }
+  .blob.a { background: var(--client); top: -18vmax; left: -12vmax; }
+  .blob.b { background: var(--mcp); bottom: -22vmax; right: -14vmax; animation-delay: -7s; }
+  .blob.c { background: var(--groq); top: 30%; left: 45%; width: 30vmax; height: 30vmax; opacity: .12; animation-delay: -13s; }
+  @keyframes drift { to { transform: translate(6vmax, 4vmax) scale(1.12); } }
+  .grid-bg { position: absolute; inset: 0; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 48px 48px; opacity: .18; mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%); }
+
+  /* ---------- scenes ---------- */
+  main { position: relative; z-index: 1; height: 100%; display: flex; flex-direction: column; }
+  .scene { flex: 1; min-height: 0; padding: 28px clamp(16px, 4vw, 56px) 12px; display: flex; flex-direction: column; animation: sceneIn .6s cubic-bezier(.2,.8,.2,1); overflow: auto; }
+  @keyframes sceneIn { from { opacity: 0; transform: translateY(24px) scale(.985); } }
+
+  h1, h2 { margin: 0; letter-spacing: -.02em; }
+  .kicker { font: 600 13px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+
+  /* ---------- title scene ---------- */
+  .title-scene { justify-content: center; align-items: center; text-align: center; gap: 22px; }
+  .title-scene h1 { font-size: clamp(38px, 6.5vw, 84px); line-height: 1.02; }
+  .grad { background: linear-gradient(90deg, var(--client), var(--accent), var(--mcp), var(--client)); background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: shimmer 6s linear infinite; }
+  @keyframes shimmer { to { background-position: 300% 0; } }
+  .title-scene p.lead { font-size: clamp(17px, 2vw, 22px); color: var(--muted); max-width: 760px; margin: 0; }
+  .mini { position: relative; width: min(560px, 90vw); height: 100px; margin: 14px 0 4px; }
+  .mini .node { position: absolute; top: 8px; width: 92px; height: 46px; border-radius: 12px; display: grid; place-items: center; font: 600 13px var(--mono); border: 1.5px solid var(--c); color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); }
+  .mini .node:nth-child(1) { left: 0; --c: var(--user); }
+  .mini .node:nth-child(2) { left: calc(50% - 46px); --c: var(--client); }
+  .mini .node:nth-child(3) { right: 0; --c: var(--groq); }
+  .mini .wire { position: absolute; top: 82px; left: 46px; right: 46px; height: 2px; background: repeating-linear-gradient(90deg, var(--line) 0 8px, transparent 8px 14px); }
+  .mini .dot { position: absolute; top: 76px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 18px var(--accent); animation: pingpong 4s ease-in-out infinite; }
+  @keyframes pingpong {
+    0% { left: 39px; background: var(--user); box-shadow: 0 0 18px var(--user); }
+    25% { left: calc(50% - 7px); }
+    50% { left: calc(100% - 53px); background: var(--groq); box-shadow: 0 0 18px var(--groq); }
+    75% { left: calc(50% - 7px); background: var(--client); box-shadow: 0 0 18px var(--client); }
+    100% { left: 39px; background: var(--user); }
+  }
+  .ideas { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; max-width: 1000px; }
+  .idea { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; width: 300px; text-align: left; opacity: 0; animation: rise .6s cubic-bezier(.2,.8,.2,1) forwards; }
+  .idea:nth-child(1) { animation-delay: .5s; } .idea:nth-child(2) { animation-delay: .7s; } .idea:nth-child(3) { animation-delay: .9s; }
+  .idea b { display: block; margin-bottom: 4px; }
+  .idea span { color: var(--muted); font-size: 14px; }
+  @keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  .hint { color: var(--muted); font-size: 14px; }
+  kbd { font: 600 12px var(--mono); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: 6px; padding: 2px 7px; background: var(--bg2); color: var(--text); }
+  .pulse { animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; } }
+
+  /* ---------- flow scene ---------- */
+  .flow-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 14px; }
+  .flow-head h2 { font-size: clamp(24px, 3vw, 36px); }
+  .tag { display: inline-block; font: 600 12px var(--mono); padding: 3px 9px; border-radius: 999px; border: 1px solid currentColor; margin-left: 10px; vertical-align: middle; }
+  .caption { flex: 1 1 420px; min-height: 64px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 12px; padding: 10px 16px; font-size: clamp(16px, 1.6vw, 20px); display: flex; align-items: center; gap: 14px; }
+  .caption .num { font: 700 13px var(--mono); color: var(--accent); white-space: nowrap; }
+  .caption .txt { animation: rise .45s ease; }
+  .flow-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 16px; }
+  @media (max-width: 960px) { .flow-body { grid-template-columns: 1fr; } body { overflow: auto; } }
+
+  .stage-wrap { background: color-mix(in srgb, var(--panel) 85%, transparent); border: 1px solid var(--line); border-radius: 16px; display: flex; flex-direction: column; min-height: 420px; overflow: hidden; }
+  .lanes { display: grid; padding: 14px 8px 10px; border-bottom: 1px solid var(--line); background: var(--bg2); }
+  .lane-h { text-align: center; }
+  .lane-h .box { display: inline-block; padding: 8px 14px; border-radius: 12px; border: 1.5px solid var(--c); background: color-mix(in srgb, var(--c) 12%, transparent); color: var(--c); font-weight: 700; transition: box-shadow .3s, transform .3s; }
+  .lane-h .box small { display: block; font: 500 11px var(--mono); color: var(--muted); }
+  .lane-h.active .box { box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent), 0 0 28px color-mix(in srgb, var(--c) 45%, transparent); transform: translateY(-2px); }
+  .stage { position: relative; flex: 1; overflow-y: auto; padding: 10px 0 18px; scroll-behavior: smooth; }
+  .lifeline { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--line); }
+  .row { position: relative; height: 44px; }
+  .phase { position: relative; margin: 8px 14px 2px; font: 600 11px var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 10px; }
+  .phase::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .phase.anim { animation: rise .4s ease; }
+
+  .arrow { position: absolute; top: 30px; height: 0; border-top: 2px solid var(--c); }
+  .arrow::after { content: ""; position: absolute; top: -7px; border: 6px solid transparent; }
+  .arrow.r::after { right: -2px; border-left: 10px solid var(--c); border-right: 0; }
+  .arrow.l::after { left: -2px; border-right: 10px solid var(--c); border-left: 0; }
+  .row.anim .arrow.r { transform-origin: left; animation: draw .7s cubic-bezier(.5,0,.2,1) both; }
+  .row.anim .arrow.l { transform-origin: right; animation: draw .7s cubic-bezier(.5,0,.2,1) both; }
+  @keyframes draw { from { transform: scaleX(0); } }
+  .lbl { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); white-space: nowrap; font: 500 12.5px var(--mono); color: var(--text); background: var(--panel); padding: 1px 8px; border-radius: 6px; border: 1px solid color-mix(in srgb, var(--c) 40%, transparent); max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+  .row.anim .lbl { animation: fadeUp .45s .45s ease both; }
+  @keyframes fadeUp { from { opacity: 0; transform: translate(-50%, 6px); } }
+  .packet { position: absolute; top: 24px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 16px var(--c), 0 0 4px #fff; opacity: 0; }
+  .row.anim .packet { animation: travel .75s cubic-bezier(.5,0,.2,1) both; }
+  @keyframes travel { 0% { left: var(--x1); opacity: 1; } 90% { opacity: 1; } 100% { left: var(--x2); opacity: 0; } }
+  .self { position: absolute; top: 10px; transform: translateX(-50%); white-space: nowrap; font: 600 12.5px var(--mono); padding: 5px 12px; border-radius: 999px; color: var(--bg); background: var(--c); box-shadow: 0 0 20px color-mix(in srgb, var(--c) 60%, transparent); }
+  .row.anim .self { animation: pop .55s cubic-bezier(.3,1.6,.5,1) both, glow 1.4s .5s ease-in-out 2; }
+  @keyframes pop { from { scale: .2; opacity: 0; } }
+  @keyframes glow { 50% { box-shadow: 0 0 40px var(--c); } }
+  .row.latest .lbl { border-color: var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 40%, transparent); }
+
+  .side { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+  .card { background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+  .card-h { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line); background: var(--bg2); font: 600 12px var(--mono); color: var(--muted); }
+  .dots { display: flex; gap: 6px; } .dots i { width: 10px; height: 10px; border-radius: 50%; background: #ff5f57; } .dots i:nth-child(2) { background: #febc2e; } .dots i:nth-child(3) { background: #28c840; }
+  .code { margin: 0; padding: 12px 0; font: 13px/1.55 var(--mono); overflow: auto; flex: 1; }
+  .code .ln { padding: 0 14px; white-space: pre; color: #b9c2ea; transition: background .3s; }
+  .code .ln.hl { background: color-mix(in srgb, var(--accent) 18%, transparent); box-shadow: inset 3px 0 0 var(--accent); color: var(--text); }
+  .code.anim .ln { animation: codeIn .35s ease both; }
+  @keyframes codeIn { from { opacity: 0; transform: translateX(-8px); } }
+  .code .kw { color: #c792ea; } .code .str { color: #c3e88d; } .code .cm { color: #637099; font-style: italic; } .code .fn { color: #82aaff; }
+  .term { flex: 1; min-height: 150px; margin: 0; padding: 12px 14px; font: 12.5px/1.6 var(--mono); background: #070a16; overflow: auto; color: #cfd6f6; }
+  .term div { white-space: pre-wrap; word-break: break-word; }
+  .term .you { color: var(--user); } .term .srv { color: var(--mcp); } .term .ans { color: var(--groq); font-weight: 600; }
+  .cursor { display: inline-block; width: 8px; height: 15px; background: var(--text); vertical-align: -2px; animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ---------- compare scene ---------- */
+  .cmp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 18px; margin-top: 18px; }
+  table.cmp { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .cmp th, .cmp td { padding: 11px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .cmp tr:last-child td { border-bottom: 0; }
+  .cmp thead th { background: var(--bg2); font: 700 13px var(--mono); }
+  .cmp td:first-child { color: var(--muted); width: 28%; }
+  .cmp tbody tr { opacity: 0; animation: rise .5s cubic-bezier(.2,.8,.2,1) forwards; }
+  .cmp-wrap { overflow-x: auto; }
+  .diff { background: #070a16; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; opacity: 0; animation: rise .6s 1.2s ease forwards; }
+  .diff pre { margin: 0; padding: 12px 0; font: 13px/1.7 var(--mono); overflow-x: auto; }
+  .diff .ln { padding: 0 14px; white-space: pre; }
+  .diff .del { background: rgba(255, 95, 87, .12); color: #ff8a84; }
+  .diff .add { background: rgba(61, 220, 151, .12); color: #7cf0bd; }
+  .diff .ctx { color: #637099; }
+  .takeaway { margin-top: 20px; text-align: center; font-size: clamp(18px, 2.2vw, 26px); font-weight: 700; padding: 18px; border-radius: 16px; border: 1px solid var(--line); background: linear-gradient(90deg, color-mix(in srgb, var(--client) 14%, transparent), color-mix(in srgb, var(--mcp) 14%, transparent)); opacity: 0; animation: rise .6s 1.8s ease forwards; }
+
+  /* ---------- controls ---------- */
+  .controls { position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 18px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: blur(8px); }
+  button { font: 600 13px var(--sans); color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; cursor: pointer; transition: background .2s, transform .1s; }
+  button:hover { background: var(--bg2); } button:active { transform: scale(.96); }
+  button.primary { background: var(--accent); color: #140b2b; border-color: transparent; }
+  button:disabled { opacity: .35; cursor: default; }
+  .scene-dots { display: flex; gap: 8px; }
+  .scene-dots button { width: auto; padding: 6px 12px; font-size: 12px; border-radius: 999px; color: var(--muted); }
+  .scene-dots button.on { color: var(--text); border-color: var(--accent); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 40%, transparent); }
+  .progress { position: absolute; top: -1px; left: 0; height: 3px; background: linear-gradient(90deg, var(--client), var(--accent), var(--mcp)); transition: width .5s cubic-bezier(.2,.8,.2,1); }
+</style>
+</head>
+<body>
+<div class="backdrop"><div class="grid-bg"></div><div class="blob a"></div><div class="blob b"></div><div class="blob c"></div></div>
+
+<main>
+  <!-- Scene 0: title -->
+  <section class="scene title-scene" data-scene="0">
+    <div class="kicker">Live demo · Groq + Python</div>
+    <h1>One tool, <span class="grad">two ways</span></h1>
+    <p class="lead">Same question, same answer. We'll compare a tool defined <b>inside the script</b> with the same tool served by an <b>MCP server</b>.</p>
+    <div class="mini"><div class="node">You</div><div class="node">Client</div><div class="node">LLM</div><div class="wire"></div><div class="dot"></div></div>
+    <div class="ideas">
+      <div class="idea"><b>🧠 The LLM never runs code</b><span>It only replies with <code>tool_calls</code>: a function name and its arguments.</span></div>
+      <div class="idea"><b>🛠️ Your code runs the tool</b><span>The client runs the tool and sends the result back as a <code>tool</code> message.</span></div>
+      <div class="idea"><b>🔌 MCP moves the tool out</b><span>The tool lives in its own server, and any MCP client can find and call it.</span></div>
+    </div>
+    <div class="hint pulse">Press <kbd>→</kbd> or <kbd>Space</kbd> to begin</div>
+  </section>
+
+  <!-- Scene 1 & 2: flows (filled by JS) -->
+  <section class="scene" data-scene="1" hidden></section>
+  <section class="scene" data-scene="2" hidden></section>
+
+  <!-- Scene 3: compare -->
+  <section class="scene" data-scene="3" hidden>
+    <div class="kicker">Side by side</div>
+    <h2 style="font-size:clamp(26px,3.2vw,40px);margin-top:6px">What changes, and what doesn't</h2>
+    <div class="cmp-grid">
+      <div class="cmp-wrap">
+        <table class="cmp">
+          <thead><tr><th></th><th style="color:var(--client)">Plain tool</th><th style="color:var(--mcp)">MCP server</th></tr></thead>
+          <tbody>
+            <tr style="animation-delay:.15s"><td>Tool schema</td><td>Hand-written <code>WEATHER_TOOL</code> JSON</td><td>Built from type hints + docstring; fetched with <code>tools/list</code></td></tr>
+            <tr style="animation-delay:.3s"><td>Who runs the tool</td><td>The same Python process</td><td>A separate server process (stdio or HTTP)</td></tr>
+            <tr style="animation-delay:.45s"><td>How it's called</td><td><code>run_tool(name, args)</code></td><td><code>session.call_tool(name, args)</code></td></tr>
+            <tr style="animation-delay:.6s"><td>LLM's role</td><td colspan="2" style="text-align:center">Same in both: it only <b>asks</b> for the tool, via <code>tool_calls</code></td></tr>
+            <tr style="animation-delay:.75s"><td>Reuse</td><td>Copy and paste into each app</td><td>Any MCP client: this script, Claude, IDEs…</td></tr>
+            <tr style="animation-delay:.9s"><td>Extra parts</td><td>None, which makes it the simplest option</td><td>Process startup, handshake, protocol messages</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="diff">
+        <div class="card-h"><span class="dots"><i></i><i></i><i></i></span>weather_tool.py → weather_mcp_client.py</div>
+        <pre><div class="ln ctx"># 1. where the tool list comes from</div><div class="ln del">- tools=[WEATHER_TOOL]</div><div class="ln add">+ listed = await session.list_tools()</div><div class="ln add">+ tools  = [mcp_tool_to_groq(t) for t in listed.tools]</div><div class="ln ctx"> </div><div class="ln ctx"># 2. who runs the tool</div><div class="ln del">- result = run_tool(name, args)</div><div class="ln add">+ result = await session.call_tool(name, args)</div><div class="ln ctx"> </div><div class="ln ctx"># everything else (the Groq loop) is unchanged</div><div class="ln ctx">  client.chat.completions.create(model, messages, tools)</div><div class="ln ctx">  messages.append({"role": "tool", "content": result})</div></pre>
+      </div>
+    </div>
+    <div class="takeaway">MCP doesn't change what the LLM does. It changes <span class="grad">where the tool lives</span> and <span class="grad">who can use it</span>.</div>
+  </section>
+
+  <nav class="controls">
+    <div class="progress" id="progress"></div>
+    <div class="scene-dots" id="sceneDots"></div>
+    <div style="display:flex;gap:8px">
+      <button id="prevBtn" title="Back (←)">◀ Back</button>
+      <button id="playBtn" class="primary" title="Autoplay (P)">▶ Play</button>
+      <button id="nextBtn" title="Next (→ / Space)">Next ▶</button>
+      <button id="resetBtn" title="Restart this flow (R)">↺ Restart</button>
+    </div>
+  </nav>
+</main>
+
+<script>
+const LANE_STYLE = {
+  user:   { name: "You",       color: "var(--user)" },
+  client: { name: "Client",    color: "var(--client)" },
+  groq:   { name: "Groq LLM",  color: "var(--groq)" },
+  mcp:    { name: "MCP server", color: "var(--mcp)" },
+};
+
+const Q = "What's the weather in Tokyo?";
+const RESULT = '{"city": "Tokyo", "condition": "clear", "temperature": 68, "unit": "fahrenheit"}';
+const ANSWER = "It's clear in Tokyo right now, 68 °F.";
+
+const FLOWS = [
+  {
+    title: "Option 1 · Plain tool",
+    tag: "weather_tool.py",
+    tagColor: "var(--client)",
+    lanes: [["user", "terminal"], ["client", "weather_tool.py"], ["groq", "gpt-oss-120b"]],
+    steps: [
+      { from: "user", to: "client", label: `"${Q}"`,
+        caption: "The user asks a question. The script hasn't called the LLM yet.",
+        file: "weather_tool.py · main()",
+        code: [`user_message = input(<s>"You: "</s>)`, `>answer = ask(client, user_message)`],
+        log: [[`You: ${Q}`, "you"], ['===== New request: "' + Q + '" =====']] },
+      { from: "client", to: "groq", label: "messages + tools=[WEATHER_TOOL]",
+        caption: "The script sends the question <b>and a description of the tool</b>, which is just JSON.",
+        file: "weather_tool.py · ask()",
+        code: [`<c># schema written by hand, near the top of the file</c>`, `WEATHER_TOOL = {<s>"name"</s>: <s>"get_weather"</s>, ...}`, ``, `>response = client.chat.completions.create(`, `>    model=MODEL, messages=messages,`, `>    tools=[WEATHER_TOOL], tool_choice=<s>"auto"</s>)`],
+        log: [["--- round 1 ---"], ["  >> Calling Groq LLM: model=openai/gpt-oss-120b, messages_in_history=1"]] },
+      { from: "groq", to: "client", label: 'tool_calls: get_weather({"city": "Tokyo"})',
+        caption: "The LLM <b>doesn't run anything</b>. It replies: “please call <code>get_weather</code> with these arguments.”",
+        file: "weather_tool.py · ask()",
+        code: [`message = response.choices[0].message`, `>if not message.tool_calls:`, `    <k>return</k> message.content   <c># not this time</c>`, ``, `>for tool_call in message.tool_calls: ...`],
+        log: [["  >> LLM responded: finish_reason=tool_calls"], ["  >> Response includes tool_calls: 1 call(s) requested"], ["  >> Tool call 1/1 requested by the LLM: get_weather({'city': 'Tokyo'})"]] },
+      { from: "client", to: "client", label: "⚙ get_weather() runs in this process",
+        caption: "The script runs the Python function <b>itself, in the same process</b>.",
+        file: "weather_tool.py · run_tool()",
+        code: [`<k>def</k> <f>run_tool</f>(name, tool_args):`, `>    <k>if</k> name == <s>"get_weather"</s>:`, `>        <k>return</k> get_weather(**tool_args)`, ``, `<k>def</k> <f>get_weather</f>(city, unit=<s>"fahrenheit"</s>):`, `    data = MOCK_WEATHER.get(city.lower())`],
+        log: [["  >> Executing tool locally (no LLM involved): get_weather"], ["  >> Tool execution finished: " + RESULT]] },
+      { from: "client", to: "groq", label: 'role:"tool" → ' + RESULT.slice(0, 34) + '…',
+        caption: "The result goes back to the LLM as a <code>tool</code> message, in a second request.",
+        file: "weather_tool.py · ask()",
+        code: [`>messages.append({`, `>    <s>"role"</s>: <s>"tool"</s>,`, `>    <s>"tool_call_id"</s>: tool_call.id,`, `>    <s>"content"</s>: result })`, `<c># loop → call the LLM again</c>`],
+        log: [["  >> Queued tool result to send back to the LLM: tool_call_id=…"], ["  >> All tool results collected — calling the LLM again with results"], ["--- round 2 ---"], ["  >> Calling Groq LLM: model=openai/gpt-oss-120b, messages_in_history=3"]] },
+      { from: "groq", to: "client", label: `"${ANSWER}"`,
+        caption: "With real data now, the LLM writes the final answer. No <code>tool_calls</code> this time.",
+        file: "weather_tool.py · ask()",
+        code: [`>if not message.tool_calls:`, `>    log_step(<s>"No tool calls in response — this is the final answer"</s>)`, `>    <k>return</k> message.content`],
+        log: [["  >> LLM responded: finish_reason=stop"], ["  >> No tool calls in response — this is the final answer"]] },
+      { from: "client", to: "user", label: "print final answer",
+        caption: "Done. <b>Two LLM calls and one local function call.</b>",
+        file: "weather_tool.py · main()",
+        code: [`answer = ask(client, user_message)`, `>print(<s>"===== Final answer ====="</s>)`, `>print(f<s>"Groq: {answer}"</s>)`],
+        log: [["===== Final answer ====="], ["Groq: " + ANSWER, "ans"]] },
+    ],
+  },
+  {
+    title: "Option 2 · MCP server",
+    tag: "weather_mcp_client.py + weather_mcp_server.py",
+    tagColor: "var(--mcp)",
+    lanes: [["user", "terminal"], ["client", "weather_mcp_client.py"], ["groq", "gpt-oss-120b"], ["mcp", "weather_mcp_server.py"]],
+    steps: [
+      { phase: "Startup · happens once", from: "client", to: "mcp", label: "spawn over stdio + initialize",
+        caption: "New: before anything else, the client <b>starts the MCP server</b> as a subprocess and does a handshake.",
+        file: "weather_mcp_client.py · main()",
+        code: [`SERVER = StdioServerParameters(command=sys.executable,`, `                               args=[<s>"weather_mcp_server.py"</s>])`, ``, `>async with stdio_client(SERVER) as (read, write):`, `>    async with ClientSession(read, write) as session:`, `>        await session.initialize()`],
+        log: [["  >> Starting MCP server over stdio: python weather_mcp_server.py"], ["  >> MCP handshake done (initialize)"]] },
+      { from: "client", to: "mcp", label: "tools/list",
+        caption: "The client <b>asks the server which tools it has</b>. Nothing is hard-coded in the client.",
+        file: "weather_mcp_client.py · main()",
+        code: [`>listed = await session.list_tools()`],
+        log: [] },
+      { from: "mcp", to: "client", label: "[get_weather + JSON schema]",
+        caption: "The server builds the schema from the Python <b>type hints and docstring</b>. The client converts it to Groq's format.",
+        file: "weather_mcp_server.py",
+        code: [`>@mcp.tool()`, `><k>def</k> <f>get_weather</f>(city: str,`, `>    unit: Literal[<s>"fahrenheit"</s>, <s>"celsius"</s>] = <s>"fahrenheit"</s>):`, `    <s>"""Get the current weather for a city."""</s>`, ``, `<c># client side:</c>`, `tools = [mcp_tool_to_groq(t) <k>for</k> t <k>in</k> listed.tools]`],
+        log: [["  >> Discovered tools via tools/list: get_weather"]] },
+      { phase: "Per question · same loop as before", from: "user", to: "client", label: `"${Q}"`,
+        caption: "From here on it's the <b>same Groq loop</b> as Option 1.",
+        file: "weather_mcp_client.py · main()",
+        code: [`user_message = (await asyncio.to_thread(input, <s>"You: "</s>)).strip()`, `>answer = await ask(client, session, tools, user_message)`],
+        log: [[`You: ${Q}`, "you"], ['===== New request: "' + Q + '" =====']] },
+      { from: "client", to: "groq", label: "messages + tools (from MCP)",
+        caption: "Same API call. The only difference: <code>tools</code> came from the server.",
+        file: "weather_mcp_client.py · ask()",
+        code: [`>response = client.chat.completions.create(`, `>    model=MODEL, messages=messages,`, `>    tools=tools, tool_choice=<s>"auto"</s>)`],
+        log: [["--- round 1 ---"], ["  >> Calling Groq LLM: model=openai/gpt-oss-120b, messages_in_history=1"]] },
+      { from: "groq", to: "client", label: 'tool_calls: get_weather({"city": "Tokyo"})',
+        caption: "The LLM's reply is <b>exactly the same</b> as before. It can't tell the tool lives in MCP.",
+        file: "weather_mcp_client.py · ask()",
+        code: [`>for tool_call in message.tool_calls:`, `    name = tool_call.function.name`, `    args = json.loads(tool_call.function.arguments)`],
+        log: [["  >> LLM responded: finish_reason=tool_calls"], ["  >> Response includes tool_calls: 1 call(s) requested"], ["  >> Tool call 1/1 requested by the LLM: get_weather({'city': 'Tokyo'})"]] },
+      { from: "client", to: "mcp", label: 'tools/call get_weather {"city": "Tokyo"}',
+        caption: "New: instead of calling a local function, the client <b>forwards the call to the MCP server</b>.",
+        file: "weather_mcp_client.py · run_tool()",
+        code: [`<k>async def</k> <f>run_tool</f>(session, name, tool_args):`, `>    result = await session.call_tool(name, tool_args)`, `    <k>return</k> <s>"\\n"</s>.join(c.text <k>for</k> c <k>in</k> result.content)`],
+        log: [["  >> Sending tools/call to the MCP server (no LLM involved): get_weather"]] },
+      { from: "mcp", to: "mcp", label: "⚙ get_weather() runs in the server",
+        caption: "The tool runs <b>in a different process</b>. It could be a different machine or language.",
+        file: "weather_mcp_server.py",
+        code: [`<k>def</k> <f>get_weather</f>(city, unit=<s>"fahrenheit"</s>):`, `>    print(<s>"[mcp server] get_weather(...)"</s>, file=sys.stderr)`, `>    data = MOCK_WEATHER.get(city.lower())`, `    ...`, `>    <k>return</k> json.dumps({...})`],
+        log: [["  [mcp server] get_weather(city='Tokyo', unit='fahrenheit')", "srv"]] },
+      { from: "mcp", to: "client", label: RESULT.slice(0, 40) + "…",
+        caption: "The server sends the result back over the MCP connection.",
+        file: "weather_mcp_client.py · ask()",
+        code: [`>result = await run_tool(session, name, args)`, `log_step(<s>"MCP server returned"</s>, result)`],
+        log: [["  >> MCP server returned: " + RESULT]] },
+      { from: "client", to: "groq", label: 'role:"tool" → result',
+        caption: "Same as Option 1: the result goes back to the LLM as a <code>tool</code> message.",
+        file: "weather_mcp_client.py · ask()",
+        code: [`>messages.append({<s>"role"</s>: <s>"tool"</s>,`, `>                 <s>"tool_call_id"</s>: tool_call.id,`, `>                 <s>"content"</s>: result})`],
+        log: [["  >> Queued tool result to send back to the LLM: tool_call_id=…"], ["--- round 2 ---"], ["  >> Calling Groq LLM: model=openai/gpt-oss-120b, messages_in_history=3"]] },
+      { from: "groq", to: "client", label: `"${ANSWER}"`,
+        caption: "The final answer is the same as in Option 1.",
+        file: "weather_mcp_client.py · ask()",
+        code: [`>if not message.tool_calls:`, `>    <k>return</k> message.content`],
+        log: [["  >> LLM responded: finish_reason=stop"], ["  >> No tool calls in response — this is the final answer"]] },
+      { from: "client", to: "user", label: "print final answer",
+        caption: "Done. <b>Same answer, but the tool lived in its own server</b> that other apps can reuse.",
+        file: "weather_mcp_client.py · main()",
+        code: [`>print(<s>"===== Final answer ====="</s>)`, `>print(f<s>"Groq: {answer}"</s>)`],
+        log: [["===== Final answer ====="], ["Groq: " + ANSWER, "ans"]] },
+    ],
+  },
+];
+
+/* ---------- helpers ---------- */
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Tiny markup for code lines: <k>keyword</k> <s>string</s> <c>comment</c> <f>function</f>; leading ">" = highlighted line.
+function codeLine(raw) {
+  const hl = raw.startsWith(">");
+  let s = esc(hl ? raw.slice(1) : raw);
+  s = s.replace(/&lt;(k|s|c|f)&gt;(.*?)&lt;\/\1&gt;/g, (_, t, body) =>
+    `<span class="${{ k: "kw", s: "str", c: "cm", f: "fn" }[t]}">${body}</span>`);
+  return `<div class="ln${hl ? " hl" : ""}">${s || " "}</div>`;
+}
+
+/* ---------- build flow scenes ---------- */
+const flowState = FLOWS.map(() => ({ step: 0 }));
+
+FLOWS.forEach((flow, fi) => {
+  const el = document.querySelector(`[data-scene="${fi + 1}"]`);
+  const n = flow.lanes.length;
+  const lanesHTML = flow.lanes.map(([id, sub]) =>
+    `<div class="lane-h" data-lane="${id}" style="--c:${LANE_STYLE[id].color}"><div class="box">${LANE_STYLE[id].name}<small>${sub}</small></div></div>`).join("");
+  const lifelines = flow.lanes.map((_, i) => `<div class="lifeline" style="left:${(i + .5) / n * 100}%"></div>`).join("");
+  el.innerHTML = `
+    <div class="flow-head">
+      <div><div class="kicker">Execution flow</div><h2>${flow.title}<span class="tag" style="color:${flow.tagColor}">${flow.tag}</span></h2></div>
+      <div class="caption"><span class="num"></span><span class="txt"></span></div>
+    </div>
+    <div class="flow-body">
+      <div class="stage-wrap">
+        <div class="lanes" style="grid-template-columns:repeat(${n},1fr)">${lanesHTML}</div>
+        <div class="stage">${lifelines}<div class="rows"></div></div>
+      </div>
+      <div class="side">
+        <div class="card"><div class="card-h"><span class="dots"><i></i><i></i><i></i></span><span class="file"></span></div><pre class="code"></pre></div>
+        <div class="card" style="flex:1"><div class="card-h">▸ terminal output</div><pre class="term"></pre></div>
+      </div>
+    </div>`;
+});
+
+function laneX(flow, id) {
+  const i = flow.lanes.findIndex(l => l[0] === id);
+  return (i + .5) / flow.lanes.length * 100;
+}
+
+function rowHTML(flow, st) {
+  const c = LANE_STYLE[st.from].color;
+  if (st.from === st.to) {
+    const i = flow.lanes.findIndex(l => l[0] === st.from), n = flow.lanes.length;
+    const pos = i === n - 1 ? "right:8px;transform:none" : i === 0 ? "left:8px;transform:none" : `left:${laneX(flow, st.from)}%`;
+    return `<div class="self" style="${pos};--c:${c}">${esc(st.label)}</div>`;
+  }
+  const x1 = laneX(flow, st.from), x2 = laneX(flow, st.to);
+  return `<div class="arrow ${x2 > x1 ? "r" : "l"}" style="left:${Math.min(x1, x2)}%;width:${Math.abs(x2 - x1)}%;--c:${c}"><span class="lbl" style="--c:${c}">${esc(st.label)}</span></div>
+          <div class="packet" style="--x1:${x1}%;--x2:${x2}%;--c:${c}"></div>`;
+}
+
+let typingTimers = [];
+function clearTyping() { typingTimers.forEach(clearTimeout); typingTimers = []; }
+
+function renderFlow(fi, animate) {
+  const flow = FLOWS[fi], state = flowState[fi];
+  const el = document.querySelector(`[data-scene="${fi + 1}"]`);
+  const rows = el.querySelector(".rows"), term = el.querySelector(".term"), code = el.querySelector(".code");
+  const k = state.step; // number of steps shown
+  clearTyping();
+
+  // rows
+  rows.innerHTML = "";
+  flow.steps.slice(0, k).forEach((st, i) => {
+    const last = i === k - 1;
+    if (st.phase) {
+      const p = document.createElement("div");
+      p.className = "phase" + (last && animate ? " anim" : "");
+      p.textContent = st.phase;
+      rows.appendChild(p);
+    }
+    const r = document.createElement("div");
+    r.className = "row" + (last ? " latest" : "") + (last && animate ? " anim" : "");
+    r.innerHTML = rowHTML(flow, st);
+    rows.appendChild(r);
+  });
+  const stage = el.querySelector(".stage");
+  requestAnimationFrame(() => { stage.scrollTop = stage.scrollHeight; });
+
+  // lane highlight
+  const cur = flow.steps[k - 1];
+  el.querySelectorAll(".lane-h").forEach(h => {
+    h.classList.toggle("active", !!cur && (h.dataset.lane === cur.from || h.dataset.lane === cur.to));
+  });
+
+  // caption
+  const num = el.querySelector(".caption .num"), txt = el.querySelector(".caption .txt");
+  num.textContent = k ? `STEP ${k}/${flow.steps.length}` : `0/${flow.steps.length}`;
+  txt.innerHTML = k ? cur.caption : `Press <kbd>→</kbd> to send the first message.`;
+  txt.style.animation = "none"; void txt.offsetWidth; txt.style.animation = "";
+
+  // code
+  el.querySelector(".file").textContent = k ? cur.file : flow.tag;
+  code.innerHTML = k ? cur.code.map(codeLine).join("") : `<div class="ln"><span class="cm"># code for each step appears here</span></div>`;
+  code.classList.remove("anim"); void code.offsetWidth; if (animate) code.classList.add("anim");
+  if (animate) [...code.children].forEach((ln, i) => ln.style.animationDelay = `${i * 40}ms`);
+
+  // terminal: previous steps' logs instantly, current step typed
+  term.innerHTML = "";
+  const addLine = ([text, cls]) => { const d = document.createElement("div"); if (cls) d.className = cls; d.textContent = text; term.appendChild(d); return d; };
+  flow.steps.slice(0, Math.max(0, k - 1)).forEach(st => st.log.forEach(addLine));
+  const cursor = document.createElement("span"); cursor.className = "cursor";
+  if (k && animate) {
+    let delay = 450;
+    cur.log.forEach(([text, cls]) => {
+      typingTimers.push(setTimeout(() => {
+        const d = addLine(["", cls]);
+        let i = 0;
+        const tick = () => { d.textContent = text.slice(0, ++i); d.appendChild(cursor); term.scrollTop = term.scrollHeight; if (i < text.length) typingTimers.push(setTimeout(tick, 9)); };
+        tick();
+      }, delay));
+      delay += Math.min(text.length * 9, 700) + 120;
+    });
+  } else if (k) cur.log.forEach(addLine);
+  term.appendChild(cursor);
+  term.scrollTop = term.scrollHeight;
+}
+
+/* ---------- scene navigation ---------- */
+const SCENES = ["Intro", "Plain tool", "MCP server", "Compare"];
+let scene = 0, playing = null;
+const dotsEl = document.getElementById("sceneDots");
+SCENES.forEach((name, i) => {
+  const b = document.createElement("button");
+  b.textContent = `${i + 1}. ${name}`;
+  b.onclick = () => go(i);
+  dotsEl.appendChild(b);
+});
+
+function go(i, opts = {}) {
+  stop();
+  scene = Math.max(0, Math.min(SCENES.length - 1, i));
+  document.querySelectorAll(".scene").forEach(s => s.hidden = +s.dataset.scene !== scene);
+  if (scene === 1 || scene === 2) {
+    const fi = scene - 1;
+    if (opts.end) flowState[fi].step = FLOWS[fi].steps.length;
+    else if (!opts.keep) flowState[fi].step = 0;
+    renderFlow(fi, false);
+  }
+  // restart compare-scene animations
+  const sc = document.querySelector(`[data-scene="${scene}"]`);
+  sc.style.animation = "none"; void sc.offsetWidth; sc.style.animation = "";
+  sc.querySelectorAll(".cmp tbody tr, .diff, .takeaway, .idea").forEach(e => { e.style.animationName = "none"; void e.offsetWidth; e.style.animationName = ""; });
+  updateUI();
+}
+
+function next() {
+  if (scene === 1 || scene === 2) {
+    const fi = scene - 1, st = flowState[fi];
+    if (st.step < FLOWS[fi].steps.length) { st.step++; renderFlow(fi, true); updateUI(); return true; }
+  }
+  if (scene < SCENES.length - 1) { go(scene + 1); return true; }
+  return false;
+}
+function prev() {
+  if (scene === 1 || scene === 2) {
+    const fi = scene - 1, st = flowState[fi];
+    if (st.step > 0) { st.step--; renderFlow(fi, false); updateUI(); return; }
+  }
+  if (scene > 0) go(scene - 1, { end: true });
+}
+function reset() { if (scene === 1 || scene === 2) { flowState[scene - 1].step = 0; renderFlow(scene - 1, false); } else go(scene); updateUI(); }
+
+function play() {
+  if (playing) return stop();
+  if (scene === 0 || scene === 3) go(scene === 0 ? 1 : 1);
+  const fi = scene - 1;
+  if (flowState[fi].step >= FLOWS[fi].steps.length) { flowState[fi].step = 0; renderFlow(fi, false); }
+  const tick = () => {
+    const f = scene - 1;
+    if (flowState[f].step >= FLOWS[f].steps.length) return stop();
+    next();
+    playing = setTimeout(tick, 2600);
+  };
+  playing = setTimeout(tick, 300);
+  updateUI();
+}
+function stop() { clearTimeout(playing); playing = null; updateUI(); }
+
+function updateUI() {
+  [...dotsEl.children].forEach((b, i) => b.classList.toggle("on", i === scene));
+  document.getElementById("playBtn").textContent = playing ? "❚❚ Pause" : "▶ Play";
+  const isFlow = scene === 1 || scene === 2;
+  document.getElementById("resetBtn").disabled = !isFlow;
+  document.getElementById("prevBtn").disabled = scene === 0;
+  document.getElementById("nextBtn").disabled = scene === SCENES.length - 1;
+  // overall progress across all steps
+  const total = 2 + FLOWS[0].steps.length + FLOWS[1].steps.length;
+  let done = 0;
+  if (scene >= 1) done += 1 + flowState[0].step;
+  if (scene >= 2) done = 1 + FLOWS[0].steps.length + flowState[1].step;
+  if (scene === 3) done = total;
+  document.getElementById("progress").style.width = (done / total * 100) + "%";
+}
+
+document.getElementById("nextBtn").onclick = () => { stop(); next(); };
+document.getElementById("prevBtn").onclick = () => { stop(); prev(); };
+document.getElementById("playBtn").onclick = play;
+document.getElementById("resetBtn").onclick = () => { stop(); reset(); };
+
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (["ArrowRight", " ", "PageDown", "Enter"].includes(e.key)) { e.preventDefault(); stop(); next(); }
+  else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); stop(); prev(); }
+  else if (e.key === "p" || e.key === "P") play();
+  else if (e.key === "r" || e.key === "R") { stop(); reset(); }
+  else if (/^[1-4]$/.test(e.key)) go(+e.key - 1);
+  else if (e.key === "f" || e.key === "F") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
+});
+
+go(0);
+</script>
+</body>
+</html>
